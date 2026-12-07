@@ -145,7 +145,7 @@ function App() {
 
     const fetchData = async () => {
       if (!API_URL) {
-        setError('The backend API address is not configured (VITE_API_URL).');
+        setError('Missing BE data.');
         setLoading(false);
         return;
       }
