@@ -12,13 +12,12 @@ import {
   ChevronRight,
   FileText
 } from 'lucide-react';
-import portrait from './assets/portrait.jpg';
-import fallbackProfile from './fallbacks/profile.json';
-import fallbackSkills from './fallbacks/skills.json';
-import fallbackEducation from './fallbacks/education.json';
-import fallbackCertifications from './fallbacks/certifications.json';
-import fallbackExperience from './fallbacks/experience.json';
-import fallbackProjects from './fallbacks/projects.json';
+
+// Backend base URL comes only from the environment (VITE_API_URL): see FE/.env.example.
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
+// Asset paths coming from the BE (e.g. "/static/photo.jpg") are served by the BE itself.
+const resolveAssetUrl = (url) => (url && url.startsWith('/') ? `${API_URL}${url}` : url);
 
 // --- INTRO ANIMATION COMPONENT ---
 const IntroAnimation = ({ onComplete }) => {
@@ -138,52 +137,43 @@ function App() {
     });
   }, [activeTab]);
 
-  // Fetch compiled data from Express BE or local JSON fallbacks
+  // Fetch all portfolio content from the backend API (no bundled/static data)
   useEffect(() => {
-    const fetchData = async () => {
-      const defaultData = {
-        profile: fallbackProfile,
-        skills: fallbackSkills,
-        education: fallbackEducation,
-        certifications: fallbackCertifications,
-        experience: fallbackExperience,
-        projects: fallbackProjects
-      };
+    let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-      // In production (GitHub Pages), use JSON fallbacks directly to prevent Chrome Private Network Access popup
-      if (!import.meta.env.DEV) {
-        setPortfolioData(defaultData);
+    const fetchData = async () => {
+      if (!API_URL) {
+        setError('The backend API address is not configured (VITE_API_URL).');
         setLoading(false);
         return;
       }
 
       try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2000);
-
-        const res = await fetch('http://localhost:5000/api/portfolio-data', {
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-
-        if (!res.ok) throw new Error('Failed to fetch from backend API');
+        const res = await fetch(`${API_URL}/api/portfolio-data`, { signal: controller.signal });
+        if (!res.ok) throw new Error(`The backend responded with status ${res.status}.`);
         const json = await res.json();
-
-        if (json.success && json.data) {
-          setPortfolioData(json.data);
-        } else {
-          setPortfolioData(defaultData);
-        }
+        if (!json.success || !json.data?.profile) throw new Error('The backend returned incomplete portfolio data.');
+        if (!cancelled) setPortfolioData(json.data);
       } catch (err) {
-        setPortfolioData(defaultData);
+        if (cancelled) return;
+        setError(err.name === 'AbortError'
+          ? 'The backend took too long to respond.'
+          : err.message || 'Could not reach the backend.');
       } finally {
-        setLoading(false);
+        clearTimeout(timeoutId);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchData();
+    return () => {
+      cancelled = true;
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, []);
-
   const handleIntroComplete = () => {
     sessionStorage.setItem('visited', 'true');
     setShowIntro(false);
@@ -266,7 +256,7 @@ function App() {
   if (error) {
     return (
       <div className="intro-container" style={{ gap: '20px' }}>
-        <h2 style={{ color: 'red' }}>Initialization Failed</h2>
+        <h2 className="text-accent">Could not load portfolio data</h2>
         <p>{error}</p>
         <button onClick={() => window.location.reload()} className="btn-primary">
           Try Again
@@ -350,7 +340,7 @@ function App() {
           </div>
         </div>
         <div className="hero-avatar-wrapper">
-          <img src={portrait} alt={`Portrait of ${profile.name}`} className="hero-avatar" width="300" height="300" />
+          {profile.avatar_url && (<img src={resolveAssetUrl(profile.avatar_url)} alt={`Portrait of ${profile.name}`} className="hero-avatar" width="300" height="300" />)}
         </div>
       </section>
 
