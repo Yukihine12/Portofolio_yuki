@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import {
   Download,
   ExternalLink,
@@ -12,6 +12,7 @@ import {
   ChevronRight,
   FileText
 } from 'lucide-react';
+import portrait from './assets/portrait.jpg';
 import fallbackProfile from './fallbacks/profile.json';
 import fallbackSkills from './fallbacks/skills.json';
 import fallbackEducation from './fallbacks/education.json';
@@ -21,20 +22,21 @@ import fallbackProjects from './fallbacks/projects.json';
 
 // --- INTRO ANIMATION COMPONENT ---
 const IntroAnimation = ({ onComplete }) => {
-  const words = ["MUQTADA HASBY ABDALLA", "CLOUD ENGINEEER", "BACKEND DEVELOPER", "DATA ENGINEER"];
+  // 4 words x 600ms + 600ms hold = 3s total
+  const words = ["MUQTADA HASBY ABDALLA", "CLOUD ENGINEER", "BACKEND DEVELOPER", "DATA ENGINEER"];
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
     if (index >= words.length) {
       const timer = setTimeout(() => {
         onComplete();
-      }, 800);
+      }, 600);
       return () => clearTimeout(timer);
     }
 
     const wordTimer = setTimeout(() => {
       setIndex(prev => prev + 1);
-    }, 1200);
+    }, 600);
 
     return () => clearTimeout(wordTimer);
   }, [index]);
@@ -42,7 +44,9 @@ const IntroAnimation = ({ onComplete }) => {
   return (
     <div className="intro-container">
       <div className="intro-grid"></div>
-      <div className="intro-glow"></div>
+      <button type="button" className="intro-skip" onClick={onComplete}>
+        Skip intro
+      </button>
       <div className="intro-text-wrapper">
         <AnimatePresence mode="wait">
           {index < words.length && (
@@ -51,9 +55,9 @@ const IntroAnimation = ({ onComplete }) => {
               initial={{ opacity: 0, y: 15, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -15, scale: 1.05 }}
-              transition={{ duration: 0.4, ease: "easeInOut" }}
+              transition={{ duration: 0.25, ease: "easeInOut" }}
             >
-              <h1 className="intro-title gradient-accent-text">{words[index]}</h1>
+              <h1 className="intro-title text-accent">{words[index]}</h1>
             </motion.div>
           )}
         </AnimatePresence>
@@ -74,6 +78,65 @@ function App() {
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('skills');
   const [selectedCert, setSelectedCert] = useState(null);
+  const tabContentRef = useRef(null);
+  const tabBarRef = useRef(null);
+  const tabChangedByUser = useRef(false);
+
+  const handleTabChange = (id) => {
+    if (id === activeTab) return;
+    tabChangedByUser.current = true;
+    setActiveTab(id);
+  };
+
+  // Cursor spotlight: feeds pointer position to CSS variables (mouse only, skipped for reduced motion)
+  useEffect(() => {
+    const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!canHover || reduceMotion) return;
+
+    const root = document.documentElement;
+    let frame = 0;
+    let x = 0;
+    let y = 0;
+
+    const apply = () => {
+      root.style.setProperty('--mx', `${x}px`);
+      root.style.setProperty('--my', `${y}px`);
+      frame = 0;
+    };
+    const onMove = (e) => {
+      x = e.clientX;
+      y = e.clientY;
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    const onLeave = () => {
+      root.style.removeProperty('--mx');
+      root.style.removeProperty('--my');
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerleave', onLeave);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerleave', onLeave);
+      if (frame) cancelAnimationFrame(frame);
+      onLeave();
+    };
+  }, []);
+
+  // Bring the newly selected section into view after a tab switch (not on first load)
+  useEffect(() => {
+    if (!tabChangedByUser.current) return;
+    tabChangedByUser.current = false;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // On small screens the tab bar is the only switcher, so keep it in view; otherwise target the content
+    const tabBar = tabBarRef.current;
+    const target = tabBar && tabBar.offsetParent !== null ? tabBar : tabContentRef.current;
+    target?.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'start'
+    });
+  }, [activeTab]);
 
   // Fetch compiled data from Express BE or local JSON fallbacks
   useEffect(() => {
@@ -86,6 +149,13 @@ function App() {
         experience: fallbackExperience,
         projects: fallbackProjects
       };
+
+      // In production (GitHub Pages), use JSON fallbacks directly to prevent Chrome Private Network Access popup
+      if (!import.meta.env.DEV) {
+        setPortfolioData(defaultData);
+        setLoading(false);
+        return;
+      }
 
       try {
         const controller = new AbortController();
@@ -188,7 +258,6 @@ function App() {
   if (loading) {
     return (
       <div className="intro-container">
-        <div className="intro-glow"></div>
         <p className="intro-subtitle">Syncing Data...</p>
       </div>
     );
@@ -218,18 +287,33 @@ function App() {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="container">
       {/* 🧭 NAVIGATION BAR */}
-      <nav className="navbar glass-card">
-        <div className="navbar-logo" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-          <img src={profile.avatar_url} alt="Logo" className="navbar-avatar" />
-          <span className="navbar-name gradient-accent-text">MHA</span>
-        </div>
+      <nav className="navbar glass-card" aria-label="Primary">
+        <button
+          type="button"
+          className="navbar-logo"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        >
+          MHA
+        </button>
         <div className="navbar-links">
-          <button onClick={() => setActiveTab('skills')} className={activeTab === 'skills' ? 'active' : ''}>Skills</button>
-          <button onClick={() => setActiveTab('education')} className={activeTab === 'education' ? 'active' : ''}>Education</button>
-          <button onClick={() => setActiveTab('projects')} className={activeTab === 'projects' ? 'active' : ''}>Projects</button>
-          <button onClick={() => setActiveTab('certifications')} className={activeTab === 'certifications' ? 'active' : ''}>Certifications</button>
+          {[
+            { id: 'skills', label: 'Skills' },
+            { id: 'education', label: 'Education' },
+            { id: 'projects', label: 'Projects' },
+            { id: 'certifications', label: 'Certifications' }
+          ].map((item) => (
+            <button
+              key={item.id}
+              onClick={() => handleTabChange(item.id)}
+              className={activeTab === item.id ? 'active' : ''}
+              aria-current={activeTab === item.id ? 'true' : undefined}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
         <button onClick={() => {
           sessionStorage.removeItem('visited');
@@ -247,8 +331,8 @@ function App() {
       <section className="hero-grid">
         <div className="hero-info">
           <span className="hero-subtitle">Welcome to my space</span>
-          <h1 className="hero-name gradient-text">{profile.name}</h1>
-          <h2 className="gradient-accent-text" style={{ fontSize: '1.5rem', fontWeight: 600 }}>{profile.title}</h2>
+          <h1 className="hero-name text-heading">{profile.name}</h1>
+          <h2 className="hero-title text-accent">{profile.title}</h2>
           <p className="hero-quote">"{profile.quote}"</p>
           <div className="hero-socials">
             {profile.social_links && profile.social_links.map((link, idx) => (
@@ -266,23 +350,22 @@ function App() {
           </div>
         </div>
         <div className="hero-avatar-wrapper">
-          <div className="hero-avatar-glow"></div>
-          <img src={profile.avatar_url} alt={profile.name} className="hero-avatar" />
+          <img src={portrait} alt={`Portrait of ${profile.name}`} className="hero-avatar" width="300" height="300" />
         </div>
       </section>
 
       {/* 💎 ABOUT ME */}
       <section className="about-section glass-card">
-        <h2 className="section-title gradient-accent-text">About Me</h2>
+        <h2 className="section-title text-accent">About Me</h2>
         <p className="about-desc">{profile.about_me?.description}</p>
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+        <div className="cta-row">
           {profile.cv_download_url && (
             <a href={profile.cv_download_url} target="_blank" rel="noreferrer" className="btn-primary">
               <Download size={18} /> Download CV (ATS)
             </a>
           )}
           {profile.cv_resume_download_url && (
-            <a href={profile.cv_resume_download_url} target="_blank" rel="noreferrer" className="btn-primary" style={{ background: 'rgba(59, 130, 246, 0.2)', border: '1px solid var(--accent-blue)' }}>
+            <a href={profile.cv_resume_download_url} target="_blank" rel="noreferrer" className="btn-secondary">
               <Download size={18} /> Download Resume
             </a>
           )}
@@ -290,16 +373,17 @@ function App() {
       </section>
 
       {/* 🏷️ TABS NAVIGATION */}
-      <div className="tabs-navigation">
+      <div className="tabs-navigation" ref={tabBarRef}>
         {[
-          { id: 'skills', label: 'Skills & Experience', icon: <Cpu size={16} /> },
+          { id: 'skills', label: 'Skills', icon: <Cpu size={16} /> },
           { id: 'education', label: 'Education', icon: <BookOpen size={16} /> },
           { id: 'projects', label: 'Projects', icon: <Briefcase size={16} /> },
           { id: 'certifications', label: 'Certifications', icon: <Award size={16} /> }
         ].map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => handleTabChange(tab.id)}
+            aria-current={activeTab === tab.id ? 'true' : undefined}
             className={`tab-btn ${activeTab === tab.id ? 'active' : ''}`}
             style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
@@ -310,7 +394,7 @@ function App() {
       </div>
 
       {/* 🌀 ACTIVE TAB CONTENT */}
-      <main style={{ minHeight: '400px' }}>
+      <main ref={tabContentRef} className="tab-content">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -333,8 +417,8 @@ function App() {
                         {items.map((skill, sIdx) => {
                           const iconUrl = getSkillIcon(skill);
                           return (
-                            <span key={sIdx} className="skill-tag" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              {iconUrl && <img src={iconUrl} alt={skill} style={{ width: '20px', height: '20px' }} />}
+                            <span key={sIdx} className="skill-tag">
+                              {iconUrl && <img src={iconUrl} alt="" />}
                               {skill}
                             </span>
                           );
@@ -342,28 +426,6 @@ function App() {
                       </div>
                     </div>
                   ))}
-                </div>
-
-                {/* Experience Timeline */}
-                <div>
-                  <h3 className="timeline-title gradient-accent-text">Community & Professional Experience</h3>
-                  <div className="timeline">
-                    {experience && experience.map((exp, idx) => (
-                      <div key={idx} className="timeline-item">
-                        <div className="timeline-dot"></div>
-                        <div className="timeline-card glass-card">
-                          <div className="timeline-header">
-                            <div>
-                              <h4 className="timeline-role">{exp.title}</h4>
-                              <span className="timeline-company">{exp.company}</span>
-                            </div>
-                            <span className="timeline-date">{exp.date}</span>
-                          </div>
-                          <p className="timeline-desc">{exp.desc}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
                 </div>
               </div>
             )}
@@ -373,7 +435,7 @@ function App() {
               <div className="education-sections">
                 {/* Formal Education */}
                 <div>
-                  <h3 className="education-column-title gradient-accent-text">Formal Education</h3>
+                  <h3 className="education-column-title text-accent">Formal Education</h3>
                   {education?.formal && education.formal.map((edu, idx) => (
                     <div key={idx} className="education-card glass-card">
                       <h4 className="education-institution">{edu.institution}</h4>
@@ -385,7 +447,7 @@ function App() {
 
                 {/* Non-Formal Education */}
                 <div>
-                  <h3 className="education-column-title gradient-accent-text">Non-Formal & Bootcamps</h3>
+                  <h3 className="education-column-title text-accent">Non-Formal & Bootcamps</h3>
                   {education?.non_formal && education.non_formal.map((edu, idx) => (
                     <div key={idx} className="education-card glass-card">
                       <h4 className="education-institution">{edu.program}</h4>
@@ -424,6 +486,16 @@ function App() {
                       key={idx}
                       className={`cert-card glass-card ${isClickable ? 'clickable' : ''}`}
                       onClick={() => handleCertClick(cert)}
+                      {...(isClickable && {
+                        role: 'button',
+                        tabIndex: 0,
+                        onKeyDown: (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleCertClick(cert);
+                          }
+                        }
+                      })}
                     >
                       <div>
                         <div className="cert-icon-wrapper">
@@ -455,10 +527,32 @@ function App() {
         </AnimatePresence>
       </main>
 
+      {/* 🕒 EXPERIENCE (always visible, below the tabs) */}
+      <section className="experience-section" aria-labelledby="experience-title">
+        <h2 id="experience-title" className="timeline-title text-accent">Community & Professional Experience</h2>
+        <div className="timeline">
+          {experience && experience.map((exp, idx) => (
+            <div key={idx} className="timeline-item">
+              <div className="timeline-dot"></div>
+              <div className="timeline-card glass-card">
+                <div className="timeline-header">
+                  <div>
+                    <h3 className="timeline-role">{exp.title}</h3>
+                    <span className="timeline-company">{exp.company}</span>
+                  </div>
+                  <span className="timeline-date">{exp.date}</span>
+                </div>
+                <p className="timeline-desc">{exp.desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* ✉️ CONTACT ME SECTION */}
       <section className="contact-section">
         <div className="contact-card glass-card">
-          <h2 className="contact-title gradient-accent-text">Contact Me</h2>
+          <h2 className="contact-title text-accent">Contact Me</h2>
           <p className="contact-subtitle">I'm currently looking for new opportunities and collaborations. Let's build something scalable together!</p>
           <div className="contact-buttons">
             <a
@@ -483,7 +577,7 @@ function App() {
       {/* 👣 FOOTER */}
       <footer className="footer">
         <p className="footer-text">
-          &copy; {new Date().getFullYear()} Muqtada Hasby Abdalla. Engineered with Node.js & React.
+          &copy; 2026 Muqtada Hasby Abdalla
         </p>
       </footer>
 
@@ -505,7 +599,7 @@ function App() {
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
               onClick={(e) => e.stopPropagation()}
             >
-              <button className="modal-close" onClick={() => setSelectedCert(null)}>X</button>
+              <button className="modal-close" aria-label="Close certificate" onClick={() => setSelectedCert(null)}>X</button>
               <img src={selectedCert.image_url} alt={selectedCert.title} className="modal-image" />
               <div className="modal-caption">
                 <h3 className="modal-cert-title">{selectedCert.title}</h3>
@@ -516,6 +610,7 @@ function App() {
         )}
       </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }
 

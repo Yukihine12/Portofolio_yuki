@@ -1,5 +1,5 @@
 ---
-cloud_devops: ["Google Cloud Platform (GCP)", "Docker", "Kubernetes", "Terraform", "Vercel", "Heroku"]
+cloud_devops: ["Google Cloud Platform (GCP)", "Docker", "Kubernetes", "Terraform", "Vercel", "Heroku", "Proxmox"]
 frontend: ["HTML", "CSS", "JavaScript", "React.js", "Bootstrap"]
 backend: ["Node.js", "REST API", "Hapi.js", "Express.js", "NestJS", "Python", "Supabase", "Firebase"]
 database_sql: ["PostgreSQL", "MySQL", "MariaDB"]

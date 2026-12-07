@@ -1,0 +1,12 @@
+services:
+  BE_portoHasby:
+    image: node:22-alpine
+    container_name: BE_portoHasby
+    working_dir: /app
+    volumes:
+      - ./:/app
+      - /app/node_modules
+    ports:
+      - "5000:5000"
+    command: sh -c "npm ci --omit=dev && node server.js"
+    restart: unless-stopped

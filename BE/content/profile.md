@@ -4,7 +4,7 @@
 # ==========================================
 name: "Muqtada Hasby Abdalla"
 title: "Cloud, Backend, and Data Engineer"
-avatar_url: "https://lh3.googleusercontent.com/d/1qzceh6D30gl5AU3BjFGSs7wW4SoLYBMY" 
+avatar_url: "https://lh3.googleusercontent.com/d/1FYfFC7VJYv-oB6EdOuA2HkhbiHZs8BqL" 
 
 # Kalimat Quote di Halaman Utama
 quote: "Building scalable applications, securing infrastructure, and orchestrating data from behind the scenes."
@@ -25,7 +25,7 @@ social_links:
     url: "https://www.instagram.com/muqtadahasby/"
 
 # File CV untuk didownload
-cv_download_url: "https://drive.google.com/file/d/1eN3jM4gXzVLgGNCXeKzAlmIcQQryQdpf/view?usp=drive_link"
+cv_download_url: "https://drive.google.com/file/d/1HCfVqtDwORPkh_coQGh0Map5pMaEaK6N/view?usp=sharing"
 cv_resume_download_url: "https://drive.google.com/file/d/1OmPpDpBE2DCTZf4bEqXfO3Ymqortwnwn/view?usp=sharing"
 
 # ==========================================
@@ -33,5 +33,11 @@ cv_resume_download_url: "https://drive.google.com/file/d/1OmPpDpBE2DCTZf4bEqXfO3
 # ==========================================
 about_me:
   description: |
-    Backend, Cloud, and Data Engineer with a strong interest in building reliable backend systems, cloud infrastructure, and data engineering solutions. Proficient in Node.js for REST API development, Google Cloud Platform, Docker, Kubernetes, and SQL/NoSQL databases. Hands-on experience designing ETL pipelines, developing backend services, and building cloud-based systems through academic, freelance, and personal projects. Continuously developing expertise in scalable architecture, data processing, and cloud infrastructure.
+    I am a technology enthusiast with a strong interest in understanding how systems work, from their underlying infrastructure to the applications people use every day.
+
+    enjoy exploring new technologies, understanding their workflows, and finding ways to make processes simpler, more efficient, and automated. My approach to problem-solving involves investigating issues, learning from experienced people, documenting findings, and developing my own understanding of the solutions.
+
+    I am particularly passionate about Cloud Engineering because I believe reliable infrastructure is the foundation of great digital experiences. While users interact with applications on the surface, I am fascinated by the systems working behind the scenes to make those experiences possible.
+
+    My goal is to continuously grow as an engineer and contribute to building reliable, secure, and scalable systems that create meaningful impact.
 ---
